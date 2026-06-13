@@ -1,0 +1,87 @@
+{
+  "$schema": "https://raw.githubusercontent.com/jsonresume/resume-schema/v1.0.0/schema.json",
+  "basics": {
+    "name": "张三",
+    "label": "前端开发工程师",
+    "email": "zhangsan@example.com",
+    "phone": "13800000000",
+    "summary": "5 年前端开发经验，熟悉 React / Next.js / TypeScript，参与过 B 端系统与组件库建设。本简历为示例数据，仅用于演示功能。",
+    "location": {
+      "city": "示例城市",
+      "region": "",
+      "countryCode": ""
+    },
+    "profiles": []
+  },
+  "work": [
+    {
+      "name": "示例科技有限公司",
+      "startDate": "2021-01-01",
+      "summary": "负责 B 端管理系统的前端开发与维护。",
+      "highlights": [
+        "基于 React / TypeScript 开发核心业务页面与通用组件",
+        "参与前端工程化建设，沉淀团队组件库与开发规范"
+      ],
+      "location": "示例城市",
+      "position": "前端开发工程师"
+    },
+    {
+      "name": "示例网络科技公司",
+      "startDate": "2019-01-01",
+      "endDate": "2020-12-31",
+      "summary": "负责 Web 前端页面开发与接口联调。",
+      "highlights": [
+        "完成多个业务模块的前端开发与上线",
+        "配合后端完成接口联调与问题排查"
+      ],
+      "location": "示例城市",
+      "position": "前端开发工程师"
+    }
+  ],
+  "volunteer": [],
+  "education": [
+    {
+      "institution": "示例大学",
+      "area": "计算机科学与技术",
+      "studyType": "本科",
+      "startDate": "2015-09-01",
+      "endDate": "2019-06-30",
+      "score": "",
+      "courses": []
+    }
+  ],
+  "awards": [],
+  "certificates": [],
+  "publications": [],
+  "skills": [
+    {
+      "name": "前端开发",
+      "keywords": ["TypeScript", "JavaScript", "React", "Next.js", "HTML", "CSS"]
+    },
+    {
+      "name": "工程化",
+      "keywords": ["Node.js", "Webpack", "Git", "CI/CD"]
+    }
+  ],
+  "languages": [
+    {
+      "language": "英语",
+      "fluency": "CET-6"
+    }
+  ],
+  "interests": [],
+  "references": [],
+  "projects": [
+    {
+      "name": "示例组件库",
+      "startDate": "2022-01",
+      "description": "一个用于演示的内部 React 组件库（示例数据）。",
+      "highlights": [
+        "基于 TypeScript 建设组件类型体系与文档示例",
+        "沉淀通用业务组件与发布流程"
+      ],
+      "keywords": ["React", "TypeScript", "组件库"],
+      "entity": "示例科技有限公司"
+    }
+  ]
+}

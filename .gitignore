@@ -33,6 +33,12 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
+# local database (contains plaintext API keys — never commit)
+/data/
+
+# local npm cache (large, machine-specific — never commit)
+/npm-cache/
+
 # vercel
 .vercel
 

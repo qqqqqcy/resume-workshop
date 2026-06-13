@@ -1,0 +1,159 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// 简历：BASE 基础简历（可多份）/ TAILORED 定向简历（lineage 指向父基础简历）
+model Resume {
+  id              String  @id @default(cuid())
+  kind            String // "BASE" | "TAILORED"
+  title           String
+  content         String // JSON Resume 序列化字符串，读写经 lib/resume/store.ts zod 校验
+  targetRole      String?
+  targetRoleNotes String?
+  targetJobId     String?
+
+  parentId String?
+  parent   Resume?  @relation("lineage", fields: [parentId], references: [id], onDelete: Cascade)
+  children Resume[] @relation("lineage")
+
+  targetJob Job? @relation("resumeTarget", fields: [targetJobId], references: [id], onDelete: SetNull)
+
+  evaluations         Evaluation[]
+  optimizationBatches OptimizationBatch[]
+  optimizations       OptimizationRecord[]
+  gapAnalyses         GapAnalysis[]
+  sourceDocuments     SourceDocument[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// 目标 JD（侧边栏底部入口管理的一等实体）
+model Job {
+  id        String  @id @default(cuid())
+  title     String?
+  company   String?
+  rawText   String
+  keywords  String? // JSON: {role, company, seniority, roleType, mustHave[], niceToHave[], keywords[]}
+
+  resumes     Resume[]     @relation("resumeTarget")
+  evaluations Evaluation[]
+  gapAnalyses GapAnalysis[]
+
+  createdAt DateTime @default(now())
+}
+
+// 评估：新版上下文枢纽，保存目标快照与简历快照，后续优化/补项目继承它
+model Evaluation {
+  id       String @id @default(cuid())
+  resumeId String
+  resume   Resume @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+
+  jobId String?
+  job   Job?    @relation(fields: [jobId], references: [id], onDelete: SetNull)
+
+  targetMode         String // "DEFAULT_ROLE" | "JOB" | "CUSTOM" | "NONE"
+  targetSnapshot     String // JSON
+  resumeSnapshot     String // JSON
+  resumeSnapshotHash String
+
+  rubricVersion String @default("v2")
+  totalScore    Int
+  summary       String @default("")
+  result        String // JSON: fixed EvaluationResult
+
+  piSessionId   String?
+  piSessionFile String?
+
+  optimizationBatches OptimizationBatch[]
+  gapAnalyses         GapAnalysis[]
+
+  createdAt DateTime @default(now())
+}
+
+// 一次优化运行（整份/section 会产多条 record）
+model OptimizationBatch {
+  id       String @id @default(cuid())
+  resumeId String
+  resume   Resume @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+
+  evaluationId String?
+  evaluation   Evaluation? @relation(fields: [evaluationId], references: [id], onDelete: SetNull)
+
+  scope              String
+  customGoal         String?
+  targetSnapshot     String?
+  resumeSnapshotHash String
+  status             String  @default("PENDING") // PENDING | PARTIAL | APPLIED | REJECTED | REVERTED
+
+  piSessionId   String?
+  piSessionFile String?
+
+  records OptimizationRecord[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// 单条 diff / patch 审计记录
+model OptimizationRecord {
+  id      String @id @default(cuid())
+  batchId String
+  batch   OptimizationBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  resumeId String
+  resume   Resume @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+
+  entryPath     String
+  intent        String
+  before        String // JSON
+  after         String // JSON: { rewritten, rationale?, reason? }
+  beforeHash    String
+  afterHash     String
+  status        String  @default("PENDING") // PENDING | ACCEPTED | REJECTED | REVERTED | BLOCKED
+  blockedReason String?
+
+  createdAt  DateTime  @default(now())
+  appliedAt  DateTime?
+  revertedAt DateTime?
+}
+
+// 差距分析/补项目：默认只读建议，永不直接写入 Resume
+model GapAnalysis {
+  id       String @id @default(cuid())
+  resumeId String
+  resume   Resume @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+
+  evaluationId String?
+  evaluation   Evaluation? @relation(fields: [evaluationId], references: [id], onDelete: SetNull)
+
+  jobId String?
+  job   Job?    @relation(fields: [jobId], references: [id], onDelete: SetNull)
+
+  mode           String  @default("PROJECT_SUGGESTION") // PROJECT_SUGGESTION | REAL_PROJECT_DRAFT
+  targetSnapshot String?
+  result         String // JSON
+  piSessionId    String?
+  piSessionFile  String?
+
+  createdAt DateTime @default(now())
+}
+
+// 上传的原始材料（rawText 永久保留，作为真实性核验语料）
+model SourceDocument {
+  id       String  @id @default(cuid())
+  resumeId String?
+  resume   Resume? @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+
+  filename      String
+  mimeType      String
+  rawText       String
+  extractedJson String?
+
+  createdAt DateTime @default(now())
+}
