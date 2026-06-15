@@ -10,15 +10,63 @@ import { evaluationResultSchema, type TargetSnapshot } from "@/lib/evaluation/sc
 import { optimizationDiffSchema } from "@/lib/optimization/schema";
 import { optimizationPrompt, OPTIMIZATION_SYSTEM } from "@/lib/prompts/optimization";
 import { runPiSubmitTask } from "@/lib/pi/structured";
+import { normalizeOptionalItems, optionalItemsToText } from "@/lib/optional-items";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
+function pushIfChanged(items: TailorDiff[], path: string, before: unknown, after: unknown, reason: string) {
+  if (JSON.stringify(before) !== JSON.stringify(after)) items.push({ path, kind: "replace", after, reason });
+}
+
+function splitEntryDiff(resume: unknown, diff: TailorDiff): TailorDiff[] {
+  const match = /^(work|projects|skills)\[(\d+)\]$/.exec(diff.path);
+  if (!match || !isRecord(diff.after)) return [diff];
+  const before = getAtPath(resume, diff.path);
+  if (!isRecord(before)) return [diff];
+  const section = match[1];
+  const index = Number(match[2]);
+  const base = `${section}[${index}]`;
+  const next: TailorDiff[] = [];
+
+  if (section === "work") {
+    pushIfChanged(next, `${base}.summary`, before.summary, diff.after.summary, diff.reason);
+  } else if (section === "projects") {
+    pushIfChanged(next, `${base}.description`, before.description, diff.after.description, diff.reason);
+    if (isStringArray(before.keywords) && isStringArray(diff.after.keywords)) {
+      pushIfChanged(next, `${base}.keywords`, before.keywords, diff.after.keywords, diff.reason);
+    }
+  } else {
+    pushIfChanged(next, `${base}.name`, before.name, diff.after.name, diff.reason);
+    pushIfChanged(next, `${base}.level`, before.level, diff.after.level, diff.reason);
+    if (isStringArray(before.keywords) && isStringArray(diff.after.keywords)) {
+      pushIfChanged(next, `${base}.keywords`, before.keywords, diff.after.keywords, diff.reason);
+    }
+  }
+
+  if (isStringArray(before.highlights) && isStringArray(diff.after.highlights)) {
+    const len = Math.min(before.highlights.length, diff.after.highlights.length);
+    for (let i = 0; i < len; i++) pushIfChanged(next, `${base}.highlights[${i}]`, before.highlights[i], diff.after.highlights[i], diff.reason);
+  }
+
+  return next.length > 0 ? next : [diff];
+}
+
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const body = await req.json().catch(() => ({}));
-  const scope = typeof body.scope === "string" ? body.scope : "whole";
-  const customGoal = typeof body.customGoal === "string" ? body.customGoal.trim() : "";
+  const scope = "whole";
+  const customGoals = normalizeOptionalItems(body.customGoals ?? body.customGoal);
+  const customGoal = optionalItemsToText(customGoals);
+  if (!body.evaluationId && customGoals.length === 0) return badRequest("请选择一条评估，或至少填写一条基于内容的优化目标");
 
   const found = await getResumeWithContent(id);
   if (!found) return notFound("简历不存在");
@@ -47,14 +95,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         submitToolName: "submit_diffs",
         schema: optimizationDiffSchema,
         system: OPTIMIZATION_SYSTEM,
-        prompt: optimizationPrompt({ resume: found.resume, target, evaluation: evaluationResult, scope, paths, customGoal }),
+        prompt: optimizationPrompt({ resume: found.resume, target, evaluation: evaluationResult, scope, paths, customGoal, customGoals }),
         onProgress,
       });
 
       send({ type: "step", key: "gate", label: "运行真实性闸门", status: "active" });
+      const allowed = new Set(paths);
       const candidateDiffs = data.diffs
-        .filter((d) => paths.includes(d.path))
-        .map((d) => ({ path: d.path, kind: "replace" as const, after: d.after, reason: d.reason }));
+        .map((d) => ({ path: d.path, kind: "replace" as const, after: d.after, reason: d.reason }))
+        .flatMap((d) => splitEntryDiff(found.resume, d))
+        .filter((d) => allowed.has(d.path));
       const gated = gateDiffs(found.resume, candidateDiffs as TailorDiff[]);
       send({ type: "step", key: "gate", label: "真实性闸门完成", status: "done" });
 
@@ -64,8 +114,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
           resumeId: id,
           evaluationId: evaluation?.id ?? null,
           scope,
-          customGoal: customGoal || null,
-          targetSnapshot: target ? JSON.stringify({ target, customGoal }) : null,
+          customGoal: customGoals.length > 0 ? JSON.stringify(customGoals) : null,
+          targetSnapshot: target ? JSON.stringify({ target, customGoal, customGoals }) : null,
           resumeSnapshotHash: hashValue(found.resume),
           piSessionId,
           piSessionFile,

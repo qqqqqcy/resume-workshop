@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/db";
 import { badRequest, errorMessage, jsonResponse, notFound } from "@/lib/api/response";
 import { createTailoredResume, getResumeWithContent, updateResumeContent } from "@/lib/resume/store";
-import { setAtPath } from "@/lib/resume/path";
+import { getAtPath, setAtPath } from "@/lib/resume/path";
+import { hashValue } from "@/lib/resume/hash";
 import type { JsonResume } from "@/lib/resume/schema";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +16,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   });
   if (!batch) return notFound("优化批次不存在");
   const selected = batch.records.filter(
-    (r) => r.status === "PENDING" && (!Array.isArray(recordIds) || recordIds.includes(r.id))
+    (r) => ["PENDING", "ACCEPTED", "REVERTED"].includes(r.status) && (!Array.isArray(recordIds) || recordIds.includes(r.id))
   );
   if (selected.length === 0) return badRequest("没有可应用的 diff");
 
@@ -26,6 +27,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   try {
     for (const record of selected) {
       const { rewritten } = JSON.parse(record.after) as { rewritten: unknown };
+      const current = getAtPath(next, record.entryPath);
+      if (hashValue(current) === record.afterHash) continue;
       next = setAtPath(next, record.entryPath, rewritten);
     }
   } catch (err) {
@@ -42,7 +45,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     });
     await prisma.optimizationRecord.updateMany({
       where: { id: { in: selected.map((r) => r.id) } },
-      data: { status: "ACCEPTED", appliedAt: new Date() },
+      data: { status: "ACCEPTED", appliedAt: new Date(), revertedAt: null },
     });
     await prisma.optimizationBatch.update({ where: { id }, data: { status: "APPLIED" } });
     return jsonResponse({ id: created.id, mode: "saveAsNew" });
@@ -51,8 +54,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   await updateResumeContent(batch.resumeId, next);
   await prisma.optimizationRecord.updateMany({
     where: { id: { in: selected.map((r) => r.id) } },
-    data: { status: "ACCEPTED", appliedAt: new Date() },
+    data: { status: "ACCEPTED", appliedAt: new Date(), revertedAt: null },
   });
-  await prisma.optimizationBatch.update({ where: { id }, data: { status: "APPLIED" } });
+  const remaining = await prisma.optimizationRecord.count({ where: { batchId: id, status: "PENDING" } });
+  await prisma.optimizationBatch.update({ where: { id }, data: { status: remaining > 0 ? "PARTIAL" : "APPLIED" } });
   return jsonResponse({ id: batch.resumeId, mode: "in-place" });
 }

@@ -58,6 +58,7 @@ export type TargetSnapshot = {
   mode: "DEFAULT_ROLE" | "JOB" | "CUSTOM" | "NONE";
   targetRole?: string;
   customText?: string;
+  customItems?: string[];
   job?: {
     id: string;
     title?: string | null;

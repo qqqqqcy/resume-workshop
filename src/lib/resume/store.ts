@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { resumeSchema, type JsonResume } from "@/lib/resume/schema";
+import { serializeOptionalItems } from "@/lib/optional-items";
 
 // String JSON 列 ↔ 类型对象的数据访问层。
 // 所有简历 content 的读写必须经过这里，保证落库内容始终是合法 JSON Resume。
@@ -30,7 +31,7 @@ export const getBaseResume = getFirstBaseResume;
 export async function createBaseResume(
   title: string,
   resume: JsonResume,
-  opts: { targetRole?: string; targetRoleNotes?: string; targetJobId?: string | null } = {}
+  opts: { targetRole?: string; targetRoleNotes?: unknown; targetJobId?: string | null } = {}
 ) {
   return prisma.resume.create({
     data: {
@@ -38,7 +39,7 @@ export async function createBaseResume(
       title,
       content: serializeResumeContent(resume),
       targetRole: opts.targetRole || null,
-      targetRoleNotes: opts.targetRoleNotes || null,
+      targetRoleNotes: serializeOptionalItems(opts.targetRoleNotes),
       targetJobId: opts.targetJobId ?? null,
     },
   });

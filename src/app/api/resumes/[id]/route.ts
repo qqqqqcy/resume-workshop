@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { apiOk, badRequest, jsonResponse, notFound } from "@/lib/api/response";
 import { resumeSchema } from "@/lib/resume/schema";
 import { getResumeWithContent, updateResumeContent } from "@/lib/resume/store";
+import { parseOptionalItems, serializeOptionalItems } from "@/lib/optional-items";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     title: found.row.title,
     parentId: found.row.parentId,
     targetRole: found.row.targetRole,
-    targetRoleNotes: found.row.targetRoleNotes,
+    targetRoleNotes: parseOptionalItems(found.row.targetRoleNotes),
     targetJobId: found.row.targetJobId,
     resume: found.resume,
     updatedAt: found.row.updatedAt,
@@ -36,7 +37,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (body.title !== undefined) data.title = String(body.title);
   if (body.targetRole !== undefined) data.targetRole = body.targetRole ? String(body.targetRole) : null;
   if (body.targetRoleNotes !== undefined) {
-    data.targetRoleNotes = body.targetRoleNotes ? String(body.targetRoleNotes) : null;
+    data.targetRoleNotes = serializeOptionalItems(body.targetRoleNotes);
   }
   if (body.targetJobId !== undefined) data.targetJobId = body.targetJobId ? String(body.targetJobId) : null;
   if (Object.keys(data).length > 0) {

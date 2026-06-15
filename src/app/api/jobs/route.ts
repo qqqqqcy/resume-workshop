@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { badRequest, errorMessage, jsonResponse, notFound } from "@/lib/api/response";
+import { stepStreamResponse, piEventSteps } from "@/lib/api/stepStream";
 import { runPiSubmitTask } from "@/lib/pi/structured";
 import { jdKeywordsSchema, JD_EXTRACT_SYSTEM, jdExtractPrompt } from "@/lib/prompts/tailor";
 
@@ -8,35 +9,48 @@ export const maxDuration = 300;
 
 const MAX_JD_CHARS = 8000;
 
+// POST：调用 Pi Agent 抽取 JD 关键词并落库。
+// 以 NDJSON 步骤流返回，驱动前端执行浮窗实时展示解析步骤与模型明细输出。
 export async function POST(req: Request) {
   const { rawText } = await req.json();
-  if (!rawText?.trim()) return badRequest("请粘贴 JD 文本");
 
-  const truncated = rawText.length > MAX_JD_CHARS;
-  const text = rawText.slice(0, MAX_JD_CHARS);
+  return stepStreamResponse(async (send) => {
+    if (!rawText?.trim()) {
+      send({ type: "error", message: "请粘贴 JD 文本" });
+      return;
+    }
 
-  try {
-    const { data: keywords, piSessionId, piSessionFile } = await runPiSubmitTask({
-      taskName: "JD 关键词解析",
-      submitToolName: "submit_jd_keywords",
-      schema: jdKeywordsSchema,
-      system: JD_EXTRACT_SYSTEM,
-      prompt: jdExtractPrompt(text),
-    });
+    const truncated = rawText.length > MAX_JD_CHARS;
+    const text = rawText.slice(0, MAX_JD_CHARS);
 
-    const job = await prisma.job.create({
-      data: {
-        title: keywords.role ?? null,
-        company: keywords.company ?? null,
-        rawText: text,
-        keywords: JSON.stringify({ ...keywords, _piSessionId: piSessionId, _piSessionFile: piSessionFile }),
-      },
-    });
+    try {
+      send({ type: "step", key: "extract", label: "调用模型解析 JD 关键词", status: "active" });
+      const { data: keywords, piSessionId, piSessionFile } = await runPiSubmitTask({
+        taskName: "JD 关键词解析",
+        submitToolName: "submit_jd_keywords",
+        schema: jdKeywordsSchema,
+        system: JD_EXTRACT_SYSTEM,
+        prompt: jdExtractPrompt(text),
+        onProgress: piEventSteps(send),
+      });
+      send({ type: "step", key: "extract", label: "关键词解析完成", status: "done" });
 
-    return jsonResponse({ id: job.id, keywords, truncated });
-  } catch (err) {
-    return jsonResponse({ error: `JD 解析失败：${errorMessage(err)}` }, { status: 502 });
-  }
+      send({ type: "step", key: "save", label: "保存目标 JD", status: "active" });
+      const job = await prisma.job.create({
+        data: {
+          title: keywords.role ?? null,
+          company: keywords.company ?? null,
+          rawText: text,
+          keywords: JSON.stringify({ ...keywords, _piSessionId: piSessionId, _piSessionFile: piSessionFile }),
+        },
+      });
+      send({ type: "step", key: "save", label: "已保存目标 JD", status: "done" });
+
+      send({ type: "result", data: { id: job.id, keywords, truncated } });
+    } catch (err) {
+      send({ type: "error", message: `JD 解析失败：${errorMessage(err)}` });
+    }
+  });
 }
 
 export async function GET() {

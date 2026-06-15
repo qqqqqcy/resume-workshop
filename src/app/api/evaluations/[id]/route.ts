@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { jsonResponse, notFound } from "@/lib/api/response";
+import { apiOk, jsonResponse, notFound } from "@/lib/api/response";
 
 export const dynamic = "force-dynamic";
 
@@ -22,4 +22,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     piSessionFile: row.piSessionFile,
     createdAt: row.createdAt,
   });
+}
+
+export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const row = await prisma.evaluation.findUnique({ where: { id }, select: { id: true } });
+  if (!row) return notFound("评估不存在");
+  await prisma.evaluation.delete({ where: { id } });
+  return apiOk();
 }

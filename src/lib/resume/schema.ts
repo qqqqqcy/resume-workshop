@@ -142,5 +142,3 @@ export const resumeSchema = z.object({
 export const partialResumeSchema = resumeSchema;
 
 export type JsonResume = z.infer<typeof resumeSchema>;
-export type WorkItem = z.infer<typeof workItemSchema>;
-export type ProjectItem = z.infer<typeof projectItemSchema>;

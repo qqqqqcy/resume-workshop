@@ -25,9 +25,9 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     await updateResumeContent(record.resumeId, next);
     await prisma.optimizationRecord.update({
       where: { id },
-      data: { status: "REVERTED", revertedAt: new Date() },
+      data: { status: "PENDING", appliedAt: null, revertedAt: new Date() },
     });
-    return apiOk({ status: "REVERTED" });
+    return apiOk({ status: "PENDING" });
   } catch (err) {
     return badRequest(`撤销失败：${errorMessage(err)}`);
   }

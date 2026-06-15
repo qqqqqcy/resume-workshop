@@ -1,9 +1,6 @@
 import { z } from "zod";
 import type { JsonResume } from "@/lib/resume/schema";
-import { getAtPath } from "@/lib/resume/path";
 import { projectItemSchema, workItemSchema } from "@/lib/resume/schema";
-
-export const optimizeScopeSchema = z.string().min(1);
 
 const HIGHLIGHT_RE = /^highlight:(work|projects)\[(\d+)\]\.highlights\[(\d+)\]$/;
 const ENTRY_RE = /^entry:(work|projects)\[(\d+)\]$/;
@@ -14,9 +11,20 @@ export function expandScope(resume: JsonResume, scope: string): string[] {
   if (scope === "whole") {
     return [
       ...(resume.basics?.summary ? ["basics.summary"] : []),
-      ...(resume.work ?? []).map((_, i) => `work[${i}]`),
-      ...(resume.projects ?? []).map((_, i) => `projects[${i}]`),
-      ...(resume.skills ?? []).map((_, i) => `skills[${i}]`),
+      ...(resume.work ?? []).flatMap((item, i) => [
+        ...(item.summary ? [`work[${i}].summary`] : []),
+        ...(item.highlights ?? []).map((_, j) => `work[${i}].highlights[${j}]`),
+      ]),
+      ...(resume.projects ?? []).flatMap((item, i) => [
+        ...(item.description ? [`projects[${i}].description`] : []),
+        ...(item.highlights ?? []).map((_, j) => `projects[${i}].highlights[${j}]`),
+        ...(item.keywords?.length ? [`projects[${i}].keywords`] : []),
+      ]),
+      ...(resume.skills ?? []).flatMap((item, i) => [
+        ...(item.name ? [`skills[${i}].name`] : []),
+        ...(item.level ? [`skills[${i}].level`] : []),
+        ...(item.keywords?.length ? [`skills[${i}].keywords`] : []),
+      ]),
     ];
   }
 
@@ -41,27 +49,9 @@ export function expandScope(resume: JsonResume, scope: string): string[] {
   return [scope];
 }
 
-export function labelForPath(resume: JsonResume, path: string): string {
-  const value = getAtPath(resume, path);
-  if (path === "basics.summary") return "个人简介";
-  const work = /^work\[(\d+)\](?:\.highlights\[(\d+)\])?$/.exec(path);
-  if (work) {
-    const item = resume.work?.[Number(work[1])];
-    const base = [item?.name, item?.position].filter(Boolean).join(" / ") || `工作经历 ${Number(work[1]) + 1}`;
-    return work[2] ? `${base} · 要点 ${Number(work[2]) + 1}` : base;
-  }
-  const project = /^projects\[(\d+)\](?:\.highlights\[(\d+)\])?$/.exec(path);
-  if (project) {
-    const item = resume.projects?.[Number(project[1])];
-    const base = item?.name || `项目 ${Number(project[1]) + 1}`;
-    return project[2] ? `${base} · 要点 ${Number(project[2]) + 1}` : base;
-  }
-  if (typeof value === "string") return value.slice(0, 40) || path;
-  return path;
-}
-
 export function schemaForPath(path: string): z.ZodTypeAny {
-  if (path === "basics.summary" || /\.highlights\[\d+\]$/.test(path)) return z.string();
+  if (path === "basics.summary" || /\.(summary|description|name|level)$/.test(path) || /\.highlights\[\d+\]$/.test(path)) return z.string();
+  if (/\.keywords$/.test(path)) return z.array(z.string());
   if (/^work\[\d+\]$/.test(path)) return workItemSchema;
   if (/^projects\[\d+\]$/.test(path)) return projectItemSchema;
   // section item schemas not yet specialized; unknown stays guarded by full resume schema after apply.

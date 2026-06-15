@@ -48,10 +48,9 @@ src/lib/
 ├── optimization/          # diff schema + claim gate
 ├── resume/                # JSON Resume schema/store/path/scope/hash
 ├── matching/keywords.ts   # CJK 感知关键词覆盖率
-├── scoring/               # 确定性信号 + rubric 工具
-├── tailor/gate.ts         # 防编造闸门
-├── prompts/               # extract / merge / evaluate / optimize / gap / truthfulness
-└── themes/                # 本期 UI 不使用，保留待后续模板能力
+├── scoring/deterministic.ts # 确定性信号
+├── tailor/gate.ts           # 防编造闸门
+└── prompts/                 # extract / merge / evaluate / optimize / gap / truthfulness
 ```
 
 数据模型：`Resume`（BASE/TAILORED + lineage + targetRole）、`Job`、`Evaluation`、`OptimizationBatch`、`OptimizationRecord`、`GapAnalysis`、`SourceDocument`。
@@ -69,4 +68,4 @@ npm run db:seed
 
 - `data/app.db`、`.env`、`~/.pi/agent/auth.json`、`models.json` 可能包含敏感信息，请勿提交或打印明文。
 - 本期不接 MCP；未来如需 MCP，应通过 Pi extension/package 独立设计。
-- `npm run build` 已将 `@earendil-works/pi-coding-agent` 标记为 `serverExternalPackages`，避免 Turbopack 打包 Pi SDK 的动态模块。
+- `npm run build` 已将 Pi SDK 相关服务端依赖标记为 `serverExternalPackages`，避免 Turbopack 打包动态模块。

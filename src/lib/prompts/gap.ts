@@ -24,8 +24,6 @@ export const gapResultSchema = z.object({
   ),
 });
 
-export type GapResult = z.infer<typeof gapResultSchema>;
-
 export const GAP_SYSTEM = `
 你是技术职业规划顾问。对比候选人简历与目标岗位要求，输出：
 

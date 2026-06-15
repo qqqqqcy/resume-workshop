@@ -10,5 +10,3 @@ export const optimizationDiffSchema = z.object({
     })
   ),
 });
-
-export type OptimizationDiffResult = z.infer<typeof optimizationDiffSchema>;

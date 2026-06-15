@@ -14,6 +14,7 @@ import {
   type TargetSnapshot,
 } from "@/lib/evaluation/schema";
 import { runPiSubmitTask } from "@/lib/pi/structured";
+import { normalizeOptionalItems, optionalItemsToText } from "@/lib/optional-items";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -27,6 +28,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   let target: TargetSnapshot;
   let jobId: string | null = null;
   let jdKeywords: string[] | undefined;
+  const customItems = normalizeOptionalItems(body.customItems ?? body.customText);
+  const customText = optionalItemsToText(customItems);
 
   if (body.jobId) {
     const job = await prisma.job.findUnique({ where: { id: String(body.jobId) } });
@@ -45,8 +48,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         keywords: parsed?.success ? parsed.data : undefined,
       },
     };
-  } else if (typeof body.customText === "string" && body.customText.trim()) {
-    target = { mode: "CUSTOM", targetRole: found.row.targetRole ?? undefined, customText: body.customText.trim() };
+  } else if (customItems.length > 0) {
+    target = { mode: "CUSTOM", targetRole: found.row.targetRole ?? undefined, customText, customItems };
   } else if (found.row.targetRole) {
     target = { mode: "DEFAULT_ROLE", targetRole: found.row.targetRole };
   } else if (body.allowNoTarget) {

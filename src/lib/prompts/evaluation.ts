@@ -37,6 +37,6 @@ ${JSON.stringify(opts.resume, null, 2)}
 - totalScore 为 0-100 整数。
 - evidence 必须引用或概括简历中真实存在的内容。
 - gapItems 是能力差距，不是可直接写入简历的内容。
-- 若无 JD，按 targetRole / customText 做通用岗位匹配评估。
+- 若无 JD，按 targetRole / customText / customItems 做通用岗位匹配评估；customItems 是用户逐条添加的自定义目标。
 - 不要建议新增未经证实的事实。`;
 }

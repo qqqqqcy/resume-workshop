@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { badRequest, jsonResponse } from "@/lib/api/response";
 import { resumeSchema } from "@/lib/resume/schema";
 import { createBaseResume, parseResumeContent } from "@/lib/resume/store";
+import { parseOptionalItems } from "@/lib/optional-items";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,7 @@ export async function GET() {
         title: r.title,
         kind: r.kind,
         targetRole: r.targetRole,
-        targetRoleNotes: r.targetRoleNotes,
+        targetRoleNotes: parseOptionalItems(r.targetRoleNotes),
         targetJobId: r.targetJobId,
         targetJob: r.targetJob
           ? { id: r.targetJob.id, title: r.targetJob.title, company: r.targetJob.company }
@@ -41,7 +42,7 @@ export async function POST(req: Request) {
   const body = await req.json();
   const title = typeof body.title === "string" && body.title.trim() ? body.title.trim() : "基础简历";
   const targetRole = typeof body.targetRole === "string" ? body.targetRole.trim() : "";
-  const targetRoleNotes = typeof body.targetRoleNotes === "string" ? body.targetRoleNotes.trim() : "";
+  const targetRoleNotes = parseOptionalItems(body.targetRoleNotes);
 
   let resume = body.resume;
   if (typeof body.content === "string") {

@@ -1,6 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 
 type PiStatus = {
   agentDir: string;
@@ -79,10 +87,10 @@ export default function SettingsPage() {
         <p className="page-description">模型、账号与 skill 统一使用 Pi 配置。本期不接 MCP。</p>
       </header>
 
-      {error && <div className="ui-alert ui-alert-danger mb-4">{error}</div>}
-      {saved && <div className="ui-alert ui-alert-info mb-4">{saved}</div>}
+      {error && <Alert variant="destructive" className="mb-4">{error}</Alert>}
+      {saved && <Alert className="mb-4">{saved}</Alert>}
 
-      <section className="ui-card ui-card-padding mb-6 space-y-2">
+      <Card as="section" className="mb-6 space-y-2 p-5">
         <h2 className="text-sm font-semibold tracking-[-0.01em]">Pi 状态</h2>
         {!status ? (
           <div className="text-sm text-[var(--app-muted)]">加载中</div>
@@ -94,56 +102,61 @@ export default function SettingsPage() {
             {status.modelConfigError && <div className="text-red-600">models.json：{status.modelConfigError}</div>}
           </dl>
         )}
-      </section>
+      </Card>
 
-      <section className="ui-card ui-card-padding mb-6 space-y-3">
+      <Card as="section" className="mb-6 space-y-3 p-5">
         <h2 className="text-sm font-semibold tracking-[-0.01em]">默认模型</h2>
         <div className="settings-grid">
-          <label className="ui-field">
+          <Label>
             Provider
-            <input value={settings.defaultProvider} onChange={(e) => setSettings({ ...settings, defaultProvider: e.target.value })} className="ui-input" />
-          </label>
-          <label className="ui-field">
+            <Input value={settings.defaultProvider} onChange={(e) => setSettings({ ...settings, defaultProvider: e.target.value })} />
+          </Label>
+          <Label>
             Model
-            <input value={settings.defaultModel} onChange={(e) => setSettings({ ...settings, defaultModel: e.target.value })} className="ui-input" />
-          </label>
-          <label className="ui-field">
+            <Input value={settings.defaultModel} onChange={(e) => setSettings({ ...settings, defaultModel: e.target.value })} />
+          </Label>
+          <Label>
             Thinking
-            <select value={settings.defaultThinkingLevel} onChange={(e) => setSettings({ ...settings, defaultThinkingLevel: e.target.value })} className="ui-input">
-              {['off','minimal','low','medium','high','xhigh'].map((x) => <option key={x} value={x}>{x}</option>)}
-            </select>
-          </label>
+            <Select value={settings.defaultThinkingLevel} onValueChange={(value) => setSettings({ ...settings, defaultThinkingLevel: value })}>
+              <SelectTrigger><SelectValue placeholder="选择 thinking level" /></SelectTrigger>
+              <SelectContent>
+                {["off", "minimal", "low", "medium", "high", "xhigh"].map((x) => (
+                  <SelectItem key={x} value={x}>{x}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Label>
         </div>
-        <button type="button" onClick={saveSettings} className="ui-button ui-button-primary">保存默认模型</button>
+        <Button type="button" onClick={saveSettings}>保存默认模型</Button>
         {models.length > 0 && (
           <div className="text-xs leading-6 text-[var(--app-muted)]">
             可用模型：{models.slice(0, 10).map((m) => `${m.provider}/${m.id}`).join("、")}{models.length > 10 ? "…" : ""}
           </div>
         )}
-      </section>
+      </Card>
 
-      <section className="ui-card ui-card-padding mb-6 space-y-3">
+      <Card as="section" className="mb-6 space-y-3 p-5">
         <h2 className="text-sm font-semibold tracking-[-0.01em]">models.json</h2>
         <p className="text-xs leading-6 text-[var(--app-muted)]">预览为打码内容；下方编辑框不会自动填入真实密钥，避免误保存掩码覆盖真实配置。</p>
         {modelsPreview ? (
           <pre className="max-h-56 overflow-auto rounded-xl bg-[var(--app-surface-muted)] p-3 font-mono text-xs leading-6 text-[var(--app-muted)]">{modelsPreview}</pre>
         ) : (
-          <div className="ui-empty">尚未检测到 models.json。</div>
+          <EmptyState>尚未检测到 models.json。</EmptyState>
         )}
-        <textarea value={modelsRaw} onChange={(e) => setModelsRaw(e.target.value)} className="ui-textarea h-72 font-mono text-xs" spellCheck={false} placeholder="如需覆盖 models.json，请在这里粘贴完整 JSON（包含真实 key 或环境变量引用）。" />
-        <button type="button" onClick={saveModelsConfig} disabled={!modelsRaw.trim()} className="ui-button ui-button-secondary">保存 models.json</button>
-      </section>
+        <Textarea value={modelsRaw} onChange={(e) => setModelsRaw(e.target.value)} className="h-72 font-mono text-xs" spellCheck={false} placeholder="如需覆盖 models.json，请在这里粘贴完整 JSON（包含真实 key 或环境变量引用）。" />
+        <Button type="button" onClick={saveModelsConfig} disabled={!modelsRaw.trim()} variant="secondary">保存 models.json</Button>
+      </Card>
 
-      <section className="ui-card ui-card-padding space-y-3">
+      <Card as="section" className="space-y-3 p-5">
         <h2 className="text-sm font-semibold tracking-[-0.01em]">Skills</h2>
         {status?.skills.length ? (
           <ul className="space-y-2 text-sm text-[var(--app-muted)]">
             {status.skills.map((s) => <li key={`${s.source}:${s.name}`}><span className="font-medium text-[var(--app-text)]">{s.name}</span>：{s.description}</li>)}
           </ul>
         ) : (
-          <div className="ui-empty">暂无已发现 skill。</div>
+          <EmptyState>暂无已发现 skill。</EmptyState>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

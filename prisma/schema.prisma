@@ -14,7 +14,7 @@ model Resume {
   title           String
   content         String // JSON Resume 序列化字符串，读写经 lib/resume/store.ts zod 校验
   targetRole      String?
-  targetRoleNotes String?
+  targetRoleNotes String? // JSON string[]: 目标岗位补充说明条目
   targetJobId     String?
 
   parentId String?
@@ -86,7 +86,7 @@ model OptimizationBatch {
   evaluation   Evaluation? @relation(fields: [evaluationId], references: [id], onDelete: SetNull)
 
   scope              String
-  customGoal         String?
+  customGoal         String? // JSON string[]: 额外优化目标条目
   targetSnapshot     String?
   resumeSnapshotHash String
   status             String  @default("PENDING") // PENDING | PARTIAL | APPLIED | REJECTED | REVERTED

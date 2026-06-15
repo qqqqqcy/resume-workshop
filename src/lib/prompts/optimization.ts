@@ -12,6 +12,7 @@ export function optimizationPrompt(opts: {
   scope: string;
   paths: string[];
   customGoal?: string;
+  customGoals?: string[];
 }) {
   return `请基于以下上下文生成简历优化 diff。
 
@@ -25,7 +26,8 @@ ${JSON.stringify(opts.evaluation, null, 2)}
 允许改写的 JSON path：
 ${opts.paths.map((p) => `- ${p}`).join("\n")}
 
-额外优化目标：${opts.customGoal || "无"}
+基于内容的优化目标：
+${(opts.customGoals?.length ? opts.customGoals : opts.customGoal ? [opts.customGoal] : []).map((goal, index) => `${index + 1}. ${goal}`).join("\n") || "无"}
 
 源简历 JSON：
 ${JSON.stringify(opts.resume, null, 2)}
@@ -33,7 +35,9 @@ ${JSON.stringify(opts.resume, null, 2)}
 要求：
 - 只返回允许 path 的 diff。
 - after 必须与 path 对应的数据类型一致。
-- 如果 path 是 work[0].highlights[1] 这类要点，after 是字符串。
-- 如果 path 是 work[0] 或 projects[0]，after 是完整对象。
+- 优先生成细粒度 diff：个人简介、工作/项目概述、单条 highlights、项目 keywords、技能名称/等级/keywords；不要把整段 work[0] / projects[0] / skills[0] 作为一个大对象改写。
+- 如果 path 是 work[0].summary、projects[0].description 或 work[0].highlights[1] 这类文本字段，after 是字符串。
+- 如果 path 是 projects[0].keywords 或 skills[0].keywords，after 是完整 string[]。
+- 只有在字段级 path 无法表达变化时，才允许 work[0] 或 projects[0] 这类完整对象。
 - 不要新增未被源简历支持的事实。`;
 }
